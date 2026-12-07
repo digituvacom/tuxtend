@@ -2,6 +2,10 @@
 
 🇬🇧 [English](README.md)
 
+[![Tuxtend — 60 saniyelik tanıtım videosu](https://img.youtube.com/vi/Iw_ikxIsa9c/hqdefault.jpg)](https://youtu.be/Iw_ikxIsa9c)
+
+▶ **Tanıtım videosu:** [Türkçe](https://youtu.be/Iw_ikxIsa9c) · [English](https://youtu.be/kbK_qB42ji8)
+
 ```
  Windows PC                                  Linux PC
  ┌─────────────────────────┐   Wi-Fi/LAN    ┌──────────────────────┐

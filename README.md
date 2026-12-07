@@ -2,6 +2,10 @@
 
 🇹🇷 [Türkçe](README.tr.md)
 
+[![Tuxtend — watch the 60-second intro](https://img.youtube.com/vi/kbK_qB42ji8/hqdefault.jpg)](https://youtu.be/kbK_qB42ji8)
+
+▶ **Watch the intro:** [English](https://youtu.be/kbK_qB42ji8) · [Türkçe](https://youtu.be/Iw_ikxIsa9c)
+
 Got a spare Linux machine next to your Windows PC? Turn its screen into a real
 **extended display** for Windows — over Ethernet or Wi-Fi, no cables between them.
 
