@@ -1,0 +1,49 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- Linux'ta sistemde libicu aranmasın: sade dağıtımlarda (Raspberry Pi OS lite, minimal Ubuntu) yoksa uygulama açılmıyordu. -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\tuxtend.ico</ApplicationIcon>
+    <AssemblyName>Tuxtend</AssemblyName>
+    <Version>2.0.0</Version>
+    <Company>Digituva Yazılım</Company>
+    <Product>Tuxtend</Product>
+    <Copyright>© Digituva Yazılım, MIT License</Copyright>
+  </PropertyGroup>
+
+  <!-- dotnet publish -c Release -r win-x64 | linux-x64  => tek dosya, .NET kurulumu gerekmez -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+
+  <!-- Yayın klasörüne paketlerden gelen yerel .pdb dosyalarını koyma -->
+  <Target Name="RemovePublishPdbs" AfterTargets="Publish">
+    <ItemGroup><_TuxPdb Include="$(PublishDir)*.pdb" /></ItemGroup>
+    <Delete Files="@(_TuxPdb)" />
+  </Target>
+
+  <ItemGroup>
+    <AvaloniaResource Include="Assets\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
+    <PackageReference Include="Vortice.Direct3D11" Version="3.8.3" />
+    <PackageReference Include="Vortice.DXGI" Version="3.8.3" />
+  </ItemGroup>
+
+</Project>

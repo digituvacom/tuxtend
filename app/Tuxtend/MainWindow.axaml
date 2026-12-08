@@ -1,0 +1,175 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:t="using:Tuxtend"
+        x:Class="Tuxtend.MainWindow"
+        Title="Tuxtend"
+        Icon="/Assets/tuxtend.ico"
+        Width="760" Height="820" MinWidth="620" MinHeight="600"
+        Background="{StaticResource Ink}"
+        WindowStartupLocation="CenterScreen">
+  <DockPanel Margin="24,20,24,14">
+
+    <!-- Başlık -->
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*" Margin="0,0,0,16">
+      <Image Source="/Assets/logo.png" Width="44" Height="44" Margin="0,0,14,0" VerticalAlignment="Center"/>
+      <StackPanel Grid.Column="1" VerticalAlignment="Center">
+        <TextBlock Text="Tuxtend" FontSize="26" FontWeight="Bold" Foreground="{StaticResource Paper}"/>
+        <TextBlock Text="{x:Static t:L.Tagline}" Classes="muted" FontSize="13"/>
+      </StackPanel>
+    </Grid>
+
+    <!-- Alt bilgi -->
+    <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" Margin="0,12,0,0">
+      <TextBlock Text="{x:Static t:L.Footer}" Classes="muted" FontSize="12" VerticalAlignment="Center"/>
+      <HyperlinkButton Grid.Column="1" Content="github.com/digituvacom/tuxtend" FontSize="12"
+                       NavigateUri="https://github.com/digituvacom/tuxtend" Padding="0"/>
+    </Grid>
+
+    <TabControl x:Name="Tabs" Padding="0,12,0,0">
+
+      <!-- ===================== GÖNDER (Windows) ===================== -->
+      <TabItem x:Name="SendTab" Header="{x:Static t:L.SendTab}">
+        <ScrollViewer>
+          <StackPanel Spacing="14">
+            <TextBlock x:Name="SendIntro" Text="{x:Static t:L.SendIntro}" Classes="muted"/>
+
+            <Border Classes="card">
+              <StackPanel Spacing="8">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="{x:Static t:L.Monitor}" Classes="h" VerticalAlignment="Center"/>
+                  <Button Grid.Column="1" x:Name="RefreshBtn" Content="{x:Static t:L.Refresh}" Padding="12,4"/>
+                </Grid>
+                <ListBox x:Name="MonitorList" MaxHeight="150" Background="Transparent"/>
+                <StackPanel x:Name="NoVirtualPanel" Spacing="4" IsVisible="False">
+                  <TextBlock Text="{x:Static t:L.NoVirtual}" Foreground="{StaticResource Amber}" TextWrapping="Wrap"/>
+                  <HyperlinkButton Content="{x:Static t:L.GetDriver}" Padding="0"
+                                   NavigateUri="https://github.com/VirtualDrivers/Virtual-Display-Driver"/>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+
+            <Border Classes="card">
+              <Grid ColumnDefinitions="*,24,*" RowDefinitions="Auto,Auto,Auto,Auto">
+                <TextBlock Text="{x:Static t:L.FrameRate}" Classes="h"/>
+                <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
+                  <Slider x:Name="FpsSlider" Minimum="15" Maximum="60" TickFrequency="5"
+                          IsSnapToTickEnabled="True" Value="60"/>
+                  <TextBlock Grid.Column="1" x:Name="FpsText" Width="56" TextAlignment="Right"
+                             VerticalAlignment="Center" Foreground="{StaticResource Paper}"/>
+                </Grid>
+
+                <TextBlock Grid.Column="2" Text="{x:Static t:L.Quality}" Classes="h"/>
+                <Grid Grid.Column="2" Grid.Row="1" ColumnDefinitions="*,Auto">
+                  <Slider x:Name="QualitySlider" Minimum="30" Maximum="95" TickFrequency="5"
+                          IsSnapToTickEnabled="True" Value="70"/>
+                  <TextBlock Grid.Column="1" x:Name="QualityText" Width="40" TextAlignment="Right"
+                             VerticalAlignment="Center" Foreground="{StaticResource Paper}"/>
+                </Grid>
+                <TextBlock Grid.Column="2" Grid.Row="2" Text="{x:Static t:L.QualityHint}" Classes="muted" FontSize="12"/>
+
+                <CheckBox Grid.Row="3" Grid.ColumnSpan="3" x:Name="CursorCheck" Margin="0,10,0,0"
+                          Content="{x:Static t:L.ShowCursor}" IsChecked="True"/>
+              </Grid>
+            </Border>
+
+            <Border Classes="card">
+              <Grid ColumnDefinitions="Auto,*">
+                <Button x:Name="StartBtn" Classes="primary" Content="{x:Static t:L.Start}"
+                        VerticalAlignment="Top" MinWidth="160" HorizontalContentAlignment="Center"/>
+                <StackPanel Grid.Column="1" Margin="18,0,0,0" Spacing="4">
+                  <TextBlock x:Name="SendStatus" Text="{x:Static t:L.Idle}" TextWrapping="Wrap"
+                             Foreground="{StaticResource Paper}"/>
+                  <TextBlock x:Name="ClientText" Classes="muted"/>
+                  <TextBlock x:Name="StatsText" Foreground="{StaticResource Amber}"
+                             FontFamily="Cascadia Mono,Consolas,DejaVu Sans Mono,monospace" FontSize="13"/>
+                  <TextBlock x:Name="ThisPcText" Classes="muted" FontSize="12"/>
+                </StackPanel>
+              </Grid>
+            </Border>
+
+            <!-- Ağ kullanımı konsolu -->
+            <Border Classes="card" x:Name="UsageCard">
+              <StackPanel Spacing="10">
+                <Grid ColumnDefinitions="*,Auto">
+                  <StackPanel>
+                    <TextBlock Text="{x:Static t:L.NetUsage}" Classes="h"/>
+                    <TextBlock Text="{x:Static t:L.NetUsageHint}" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
+                  </StackPanel>
+                  <Button Grid.Column="1" x:Name="ClearUsageBtn" Content="{x:Static t:L.Clear}"
+                          Padding="12,4" VerticalAlignment="Top"/>
+                </Grid>
+
+                <Grid ColumnDefinitions="*,*,*,*">
+                  <StackPanel>
+                    <TextBlock Text="{x:Static t:L.UsageNow}" Classes="muted" FontSize="12"/>
+                    <TextBlock x:Name="UsageNowText" Text="0 Mbit/s" FontSize="20" FontWeight="SemiBold"
+                               Foreground="{StaticResource Amber}"/>
+                    <TextBlock x:Name="UsageNowMBText" Text="0 MB/s" Classes="muted" FontSize="12"/>
+                  </StackPanel>
+                  <StackPanel Grid.Column="1">
+                    <TextBlock Text="{x:Static t:L.UsageTotal}" Classes="muted" FontSize="12"/>
+                    <TextBlock x:Name="UsageTotalText" Text="0 MB" FontSize="20" FontWeight="SemiBold"
+                               Foreground="{StaticResource Paper}"/>
+                    <TextBlock x:Name="UsageTimeText" Text="00:00:00" Classes="muted" FontSize="12"/>
+                  </StackPanel>
+                  <StackPanel Grid.Column="2">
+                    <TextBlock Text="{x:Static t:L.UsageAvg}" Classes="muted" FontSize="12"/>
+                    <TextBlock x:Name="UsageAvgText" Text="0 Mbit/s" FontSize="20" FontWeight="SemiBold"
+                               Foreground="{StaticResource Paper}"/>
+                    <TextBlock x:Name="UsageHourText" Text="" Classes="muted" FontSize="12"/>
+                  </StackPanel>
+                  <StackPanel Grid.Column="3">
+                    <TextBlock Text="{x:Static t:L.UsagePeak}" Classes="muted" FontSize="12"/>
+                    <TextBlock x:Name="UsagePeakText" Text="0 Mbit/s" FontSize="20" FontWeight="SemiBold"
+                               Foreground="{StaticResource Paper}"/>
+                  </StackPanel>
+                </Grid>
+
+                <Border Background="{StaticResource Ink}" CornerRadius="6" Padding="6" Height="90">
+                  <t:UsageGraph x:Name="UsageGraphView"/>
+                </Border>
+
+                <TextBox x:Name="UsageConsole" IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap"
+                         Height="170" FontSize="12" Background="{StaticResource Ink}"
+                         Foreground="{StaticResource Paper}" BorderThickness="0"
+                         FontFamily="Cascadia Mono,Consolas,DejaVu Sans Mono,monospace"
+                         ScrollViewer.VerticalScrollBarVisibility="Auto"/>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <!-- ===================== AL (Linux) ===================== -->
+      <TabItem x:Name="ReceiveTab" Header="{x:Static t:L.ReceiveTab}">
+        <ScrollViewer>
+          <StackPanel Spacing="14">
+            <TextBlock Text="{x:Static t:L.ReceiveIntro}" Classes="muted"/>
+
+            <Border Classes="card">
+              <StackPanel Spacing="8">
+                <TextBlock Text="{x:Static t:L.FoundPcs}" Classes="h"/>
+                <ListBox x:Name="FoundList" MinHeight="60" MaxHeight="180" Background="Transparent"/>
+                <TextBlock x:Name="SearchText" Text="{x:Static t:L.Searching}" Classes="muted" FontSize="12"/>
+              </StackPanel>
+            </Border>
+
+            <Border Classes="card">
+              <StackPanel Spacing="8">
+                <TextBlock Text="{x:Static t:L.OrEnterIp}" Classes="h"/>
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBox x:Name="HostBox" PlaceholderText="192.168.1.20"/>
+                  <Button Grid.Column="1" x:Name="ConnectBtn" Classes="primary" Margin="10,0,0,0"
+                          Content="{x:Static t:L.Connect}" MinWidth="120" HorizontalContentAlignment="Center"/>
+                </Grid>
+              </StackPanel>
+            </Border>
+
+            <TextBlock x:Name="ScreenHintText" Foreground="{StaticResource Paper}" TextWrapping="Wrap"/>
+            <TextBlock Text="{x:Static t:L.ViewerKeys}" Classes="muted" FontSize="12"/>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+    </TabControl>
+  </DockPanel>
+</Window>

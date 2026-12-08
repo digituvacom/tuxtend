@@ -7,18 +7,35 @@
 ▶ **Tanıtım videosu:** [Türkçe](https://youtu.be/Iw_ikxIsa9c) · [English](https://youtu.be/kbK_qB42ji8)
 
 ```
- Windows PC                                  Linux PC
- ┌─────────────────────────┐   Wi-Fi/LAN    ┌──────────────────────┐
- │ Sanal monitör (VDD)     │                │                      │
- │   └─ sender.py ─ JPEG ──┼──── TCP ──────▶│ receiver.py          │
- │      (yakala+sıkıştır)  │   47800        │ (tam ekran göster)   │
- └─────────────────────────┘                └──────────────────────┘
+ Windows PC                                   Linux PC
+ ┌──────────────────────────┐   Wi-Fi/LAN    ┌───────────────────────┐
+ │ Sanal monitör (VDD)      │                │                       │
+ │   └─ Tuxtend ─ JPEG ─────┼──── TCP ──────▶│ Tuxtend               │
+ │      "Ekranı gönder"     │   47800        │ "Ek monitör ol"       │
+ └──────────────────────────┘                └───────────────────────┘
 ```
 
 Windows'ta bir **sanal monitör** oluşturulur; Windows bunu gerçek bir ikinci ekran
-sanır ve masaüstünü genişletir. `sender.py` o monitörü yakalayıp ağdan yollar,
-Linux'taki `receiver.py` tam ekran gösterir. Fareyi Windows'ta sağa kaydırınca
-Linux ekranına geçer, pencereleri oraya sürükleyebilirsiniz.
+sanır ve masaüstünü genişletir. Tuxtend o monitörü yakalayıp ağdan yollar, Linux'taki
+Tuxtend tam ekran gösterir. Fareyi Windows'ta sağa kaydırınca Linux ekranına geçer,
+pencereleri oraya sürükleyebilirsiniz.
+
+**Tek uygulama, iki taraf:** aynı Tuxtend programı Windows'ta ekranı gönderir, Linux'ta
+ek monitör olur. Tek dosya, kurulum yok, Python gerekmez.
+
+| Windows — ekranı gönder | Linux — ek monitör ol |
+|---|---|
+| ![Windows'ta Tuxtend, anlık ağ kullanımı paneliyle yayın yaparken](docs/windows-send.png) | ![Linux'ta Tuxtend, ağdaki Windows bilgisayarı bulmuş](docs/linux-receive.png) |
+
+## İndir
+
+[**Releases**](https://github.com/digituvacom/tuxtend/releases/latest) sayfasından:
+
+| Sistem | Dosya |
+|--------|-------|
+| Windows 10/11 (64 bit) | `Tuxtend.exe` |
+| Linux (64 bit, x86) | `Tuxtend-linux-x64` |
+| Linux (ARM64, ör. Raspberry Pi 4/5) | `Tuxtend-linux-arm64` |
 
 ## 1. Windows: sanal monitör kurun (tek seferlik)
 
@@ -35,56 +52,78 @@ Kurduktan sonra **Ayarlar → Sistem → Ekran**:
 
 > Alternatif: Sürücü kurmak istemezseniz ~5$'lık bir **HDMI dummy plug** takmak da aynı işi görür.
 
-## 2. Windows: göndericiyi çalıştırın
+## 2. Windows: ekranı gönderin
 
-Python 3.10+ gerekli. `windows` klasöründe `start.bat`'a çift tıklayın — ilk seferde
-bağımlılıkları kurar, monitörleri listeler ve hangisini yayınlayacağınızı sorar.
-(Listede `[0]` tüm ekranlardır; sanal monitör genelde `[2]`.)
+1. `Tuxtend.exe`'yi açın, **Ekranı gönder** sekmesinde sanal monitörü seçin
+   (Tuxtend sanal monitörü kendisi bulup seçmeye çalışır).
+2. **Yayını başlat**'a basın.
+3. Windows Güvenlik Duvarı sorarsa **Özel ağlar** için izin verin.
 
-Elle:
-```powershell
-cd windows
-pip install -r requirements.txt
-python sender.py --list
-python sender.py --monitor 2
-```
+**Ağ kullanımı** paneli o an, toplamda ve ortalama ne kadar veri gittiğini 60 saniyelik
+grafik ve saniye saniye günlükle gösterir. Görüntü yerel ağda (modem / Wi-Fi) kalır,
+internet kotanızdan düşmez.
 
-İlk çalıştırmada Windows Güvenlik Duvarı sorarsa **Özel ağlar** için izin verin.
 Sormazsa (yönetici PowerShell'de):
 ```powershell
 New-NetFirewallRule -DisplayName "Tuxtend" -Direction Inbound -Protocol TCP -LocalPort 47800 -Action Allow -Profile Private
 ```
 
-## 3. Linux: alıcıyı çalıştırın
+## 3. Linux: ek monitör olun
 
 ```bash
-cd linux
-chmod +x start.sh
-./start.sh                       # Windows'u ağda otomatik bulur
-./start.sh --host 192.168.1.20   # bulamazsa IP'yi elle verin
+chmod +x Tuxtend-linux-x64
+./Tuxtend-linux-x64
 ```
 
-`start.sh` ilk seferde `.venv` oluşturup `numpy`, `opencv-python-headless`, `pygame`
-kurar. (Debian/Ubuntu'da gerekirse: `sudo apt install python3-venv`)
+**Ek monitör ol** sekmesinde Windows bilgisayar birkaç saniye içinde listede belirir;
+çift tıklayın, ekran tam ekran açılır. Bulamazsa IP adresini elle girip **Bağlan**'a basın.
 
-Otomatik bulma çalışmazsa ve `ufw` açıksa: `sudo ufw allow 47801/udp`
+Kısayollar: **F** pencere / tam ekran, **Esc / Q** kapat.
 
-Kısayollar: **F** tam ekran aç/kapa, **Esc / Q** çıkış.
+- Otomatik bulma çalışmazsa ve `ufw` açıksa: `sudo ufw allow 47801/udp`
+- Çok sade kurulumlarda eksik kütüphane hatası alırsanız:
+  `sudo apt install libice6 libsm6 libfontconfig1`
 
-## Ayarlar (sender.py)
+## Performans
 
-| Parametre      | Varsayılan | Açıklama |
-|----------------|-----------|----------|
-| `--monitor N`  | 2         | Yayınlanacak monitör |
-| `--fps N`      | 60        | Hedef kare hızı |
-| `--mss`        | —         | DXGI yerine eski GDI yakalama (yavaş, sadece sorun giderme) |
-| `--quality N`  | 70        | JPEG kalitesi (düşük = daha az bant, daha bulanık) |
-| `--port N`     | 47800     | TCP portu |
-| `--no-cursor`  | —         | Fare imlecini çizme |
+- Ekran Windows'un DXGI Desktop Duplication arayüzüyle yakalanır; yalnızca değişen bölgeler okunur.
+- Görüntü yatay şeritlere bölünür, şeritler tüm işlemci çekirdeklerinde paralel sıkıştırılır ve çözülür.
+- **Değişmeyen şeritler hiç gönderilmez:** yazı yazarken sadece o satır gider, durağan ekranda trafik neredeyse sıfırdır.
+- Gigabit ethernette 1080p 60 fps (en kötü durum testinde, her kare tamamen değişirken bile ~60 fps).
+- Uygulama içi istatistik satırı fps, Mbit/s ve kodlama süresini canlı gösterir.
+- Wi-Fi yavaşsa **Görüntü kalitesi**'ni 50'ye, **Kare hızı**'nı 30'a indirin. Mümkünse iki cihazı da 5 GHz ağa bağlayın.
 
-Ekran Windows'un DXGI Desktop Duplication API'si (`dxcam`) ile yakalanır; gigabit ethernette 1080p 60 fps.
-Değişmeyen kareler gönderilmez, bu yüzden durağan ekranda ağ trafiği neredeyse sıfırdır.
-Wi-Fi yavaşsa `--quality 50 --fps 20` deneyin. Mümkünse iki cihazı da 5 GHz ağa bağlayın.
+## Komut satırı (isteğe bağlı)
+
+Açılışta otomatik başlatmak için:
+
+```bash
+./Tuxtend-linux-x64 --receive                       # ilk bulunan Windows'a bağlan
+./Tuxtend-linux-x64 --receive --host 192.168.1.20   # belirli IP'ye bağlan
+```
+```powershell
+Tuxtend.exe --send --monitor 2                      # 2 numaralı monitörü yayınla
+```
+
+## Kaynaktan derleme
+
+.NET 10 SDK gerekir (`winget install Microsoft.DotNet.SDK.10`). Uygulama C# + [Avalonia](https://avaloniaui.net/) ile yazıldı.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File app\build.ps1   # dist\ altına win-x64, linux-x64, linux-arm64
+```
+
+## Python sürümü (eski)
+
+İlk sürüm `windows/sender.py` ve `linux/receiver.py` betikleri hâlâ çalışır ve yeni uygulamayla
+uyumludur (Python gönderici → Tuxtend alıcı, Tuxtend gönderici → Python alıcı).
+
+```powershell
+cd windows; pip install -r requirements.txt; python sender.py --monitor 2
+```
+```bash
+cd linux && ./start.sh
+```
 
 ## Sınırlamalar
 
@@ -98,3 +137,7 @@ Wi-Fi yavaşsa `--quality 50 --fps 20` deneyin. Mümkünse iki cihazı da 5 GHz 
 - **Sunshine (Windows) + Moonlight (Linux)** + yukarıdaki sanal monitör: H.264/H.265
   donanım kodlama, 60 fps, çok düşük gecikme.
 - **spacedesk**: Windows'a kurulur, Linux'ta sadece tarayıcıdan HTML5 görüntüleyiciyle bağlanılır.
+
+## Lisans
+
+MIT · Digituva Yazılım

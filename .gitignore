@@ -5,3 +5,11 @@ venv/
 *.log
 promo/build/
 promo/node_modules/
+node_modules/
+out/
+package-lock.json
+promo/fonts/*.ttf
+promo/audio/vo/
+bin/
+obj/
+dist/
