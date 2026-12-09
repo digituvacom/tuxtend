@@ -32,12 +32,22 @@ public sealed unsafe class StripEncoder : IDisposable
     private byte[] _prev = [];
     private int _w, _h;
     private bool _forceFull = true;
-    private readonly SKJpegEncoderOptions _opts;
+    private SKJpegEncoderOptions _opts;
     private byte[] _out = new byte[1 << 20];
+    private int _quality;
 
-    public StripEncoder(int quality) =>
-        _opts = new SKJpegEncoderOptions(Math.Clamp(quality, 1, 100),
-            SKJpegEncoderDownsample.Downsample420, SKJpegEncoderAlphaOption.Ignore);
+    public StripEncoder(int quality) => Quality = quality;
+
+    /// <summary>JPEG kalitesi; yayın sırasında değiştirilebilir (otomatik kalite).</summary>
+    public int Quality
+    {
+        get => _quality;
+        set
+        {
+            _quality = Math.Clamp(value, 1, 100);
+            _opts = new SKJpegEncoderOptions(_quality, SKJpegEncoderDownsample.Downsample420, SKJpegEncoderAlphaOption.Ignore);
+        }
+    }
 
     /// <summary>Bir sonraki kareyi tamamen gönder (yeni bağlantı).</summary>
     public void Reset() => _forceFull = true;

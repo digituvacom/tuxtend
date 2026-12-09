@@ -9,7 +9,7 @@ namespace Tuxtend.Net;
 
 public record SenderOptions(MonitorInfo Monitor, int Fps, int Quality, bool DrawCursor, int Port = Protocol.DefaultPort);
 
-public record SenderStats(double Fps, double Mbps, double EncodeMs, double SendMs, double AcquireMs = 0, double PrepMs = 0, long Bytes = 0, double Seconds = 0);
+public record SenderStats(double Fps, double Mbps, double EncodeMs, double SendMs, double AcquireMs = 0, double PrepMs = 0, long Bytes = 0, double Seconds = 0, int Quality = 0, int QualityChange = 0);
 
 /// <summary>Windows: seçilen monitörü yakalar, JPEG'e sıkıştırır, bağlanan alıcıya yollar.</summary>
 [SupportedOSPlatform("windows")]
@@ -26,6 +26,8 @@ public sealed class SenderService : IDisposable
     public event Action<string?>? ClientChanged;   // bağlı alıcının adresi, null = yok
     public event Action<SenderStats>? Stats;
     public event Action<string>? Failed;
+    /// <summary>Alıcının geri bildirdiği ölçümler (yeni alıcılar gönderir).</summary>
+    public event Action<RemoteStats>? Remote;
 
     public SenderService(SenderOptions o) => _o = o;
 
@@ -41,7 +43,7 @@ public sealed class SenderService : IDisposable
         _listener = new TcpListener(IPAddress.Any, _o.Port);
         _listener.Server.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
         _listener.Start(1);
-        _beacon = new DiscoveryBroadcaster(_o.Port);
+        if (!Program.Flag("--no-discovery")) _beacon = new DiscoveryBroadcaster(_o.Port);
         new Thread(AcceptLoop) { IsBackground = true, Name = "sender" }.Start();
     }
 
@@ -93,6 +95,7 @@ public sealed class SenderService : IDisposable
         ns.ReadTimeout = 10_000;
         var hello = Protocol.ReadHello(ns);
         ns.ReadTimeout = Timeout.Infinite;
+        new Thread(() => ReadRemoteStats(ns)) { IsBackground = true, Name = "rx-stats-in" }.Start();
 
         var cap = _cap!;
         while (!cap.HasFrame && !outerCt.IsCancellationRequested) cap.Acquire(200);
@@ -120,6 +123,9 @@ public sealed class SenderService : IDisposable
         Exception? encoderError = null;
 
         double acqMs = 0, prepMs = 0;
+        // Son gerçek gönderim (kodlayıcı yazar). Canlılık karesi buna göre: hazırlanan ama değişiklik
+        // olmadığı için gönderilmeyen kareler (ör. imleç başka monitördeyken) zamanlayıcıyı sıfırlamasın.
+        long lastSentTicks = 0;
         var encoder = new Thread(() => EncodeLoop()) { IsBackground = true, Name = "encoder" };
 
         void EncodeLoop()
@@ -131,6 +137,10 @@ public sealed class SenderService : IDisposable
             using var strips = hello.V >= FrameCodec.Version ? new StripEncoder(_o.Quality) : null;
             int frames = 0;
             long bytes = 0;
+            // Otomatik kalite: ağ yazması kare süresinin belirgin bir kısmını bekletiyorsa bağlantı
+            // yetmiyor demektir; kare hızını korumak için kaliteyi düşür, bağlantı rahatlayınca geri çık.
+            double frameMs = interval.TotalMilliseconds;
+            int maxQ = Math.Clamp(_o.Quality, 1, 100), minQ = Math.Min(maxQ, 30), goodSecs = 0;
             double encMs = 0, sendMs = 0;
             var statStart = clock.Elapsed;
             try
@@ -175,7 +185,11 @@ public sealed class SenderService : IDisposable
                             sendMs += (clock.Elapsed - t1).TotalMilliseconds;
                         }
                     }
-                    if (sent) frames++;
+                    if (sent)
+                    {
+                        frames++;
+                        Interlocked.Exchange(ref lastSentTicks, clock.Elapsed.Ticks);
+                    }
                     idle.Set();
 
                     var now = clock.Elapsed;
@@ -183,7 +197,25 @@ public sealed class SenderService : IDisposable
                     {
                         double dt = (now - statStart).TotalSeconds;
                         int n = Math.Max(frames, 1);
-                        Stats?.Invoke(new SenderStats(frames / dt, bytes * 8 / dt / 1e6, encMs / n, sendMs / n, acqMs / n, prepMs / n, bytes, dt));
+                        int change = 0;
+                        if (strips != null && frames >= 5)
+                        {
+                            double perFrame = sendMs / n;
+                            if (perFrame > frameMs * 0.35 && strips.Quality > minQ)
+                            {
+                                change = -Math.Min(10, strips.Quality - minQ);
+                                goodSecs = 0;
+                            }
+                            else if (perFrame < frameMs * 0.10 && strips.Quality < maxQ && ++goodSecs >= 5)
+                            {
+                                change = Math.Min(5, maxQ - strips.Quality);
+                                goodSecs = 0;
+                            }
+                            else if (perFrame >= frameMs * 0.10) goodSecs = 0;
+                            if (change != 0) strips.Quality += change;
+                        }
+                        Stats?.Invoke(new SenderStats(frames / dt, bytes * 8 / dt / 1e6, encMs / n, sendMs / n, acqMs / n, prepMs / n, bytes, dt,
+                            strips?.Quality ?? _o.Quality, change));
                         frames = 0; bytes = 0; encMs = sendMs = acqMs = prepMs = 0; statStart = now;
                     }
                 }
@@ -211,21 +243,24 @@ public sealed class SenderService : IDisposable
             while (!ct.IsCancellationRequested && client.Connected)
             {
                 var now = clock.Elapsed;
-                var wait = dirty || testPattern ? interval - (now - lastSend) : keepAlive - (now - lastSend);
+                var wait = dirty || testPattern ? interval - (now - lastSend)
+                    : keepAlive - (now - TimeSpan.FromTicks(Interlocked.Read(ref lastSentTicks)));
                 int waitMs = (int)Math.Clamp(wait.TotalMilliseconds, 0, 100);
 
                 var ta = clock.Elapsed;
                 var r = cap.Acquire(waitMs);
                 acqMs += (clock.Elapsed - ta).TotalMilliseconds;
                 if (r == CaptureResult.NewFrame || testPattern) dirty = true;
-                if (_o.DrawCursor && (cap.PointerX != lastPx || cap.PointerY != lastPy || cap.PointerVisible != lastVis))
+                // İmleç bu monitörde değilse (görünmez) konumu değişse de görüntü değişmez
+                if (_o.DrawCursor && (cap.PointerVisible || lastVis) &&
+                    (cap.PointerX != lastPx || cap.PointerY != lastPy || cap.PointerVisible != lastVis))
                 {
                     dirty = true;
                     lastPx = cap.PointerX; lastPy = cap.PointerY; lastVis = cap.PointerVisible;
                 }
 
                 now = clock.Elapsed;
-                bool keep = now - lastSend >= keepAlive;
+                bool keep = now - TimeSpan.FromTicks(Interlocked.Read(ref lastSentTicks)) >= keepAlive;
                 bool due = dirty ? now - lastSend >= interval : keep;
                 if (!due || !cap.HasFrame) continue;
                 // Kodlayıcı hâlâ meşgulse kısa bekle; yeni ekran değişiklikleri birikir, kaybolmaz
@@ -277,6 +312,27 @@ public sealed class SenderService : IDisposable
             Stats?.Invoke(new SenderStats(0, 0, 0, 0));
         }
         if (encoderError != null) throw encoderError;
+    }
+
+    private void ReadRemoteStats(Stream ns)
+    {
+        try
+        {
+            using var reader = new StreamReader(ns, System.Text.Encoding.UTF8, false, 1024, leaveOpen: true);
+            string? line;
+            while ((line = reader.ReadLine()) != null)
+            {
+                try
+                {
+                    using var d = System.Text.Json.JsonDocument.Parse(line);
+                    var r = d.RootElement;
+                    double G(string k) => r.TryGetProperty(k, out var v) && v.TryGetDouble(out var x) ? x : 0;
+                    Remote?.Invoke(new RemoteStats(G("fps"), G("shown"), G("gap"), G("dec"), G("pres"), (int)G("cores")));
+                }
+                catch (System.Text.Json.JsonException) { }
+            }
+        }
+        catch { /* bağlantı kapandı */ }
     }
 
     private static byte[]? _pattern;

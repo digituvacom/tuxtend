@@ -12,7 +12,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\tuxtend.ico</ApplicationIcon>
     <AssemblyName>Tuxtend</AssemblyName>
-    <Version>2.0.0</Version>
+    <Version>2.0.1</Version>
     <Company>Digituva Yazılım</Company>
     <Product>Tuxtend</Product>
     <Copyright>© Digituva Yazılım, MIT License</Copyright>

@@ -54,6 +54,12 @@ public static class L
     public static string UsageAvg => T("Ortalama", "Average");
     public static string UsagePeak => T("En yüksek", "Peak");
     public static string PerHour => T("≈ {0} / saat", "≈ {0} / hour");
+    public static string ConsoleRemote => T("  Alıcı: {0} fps geldi, {1} fps gösterildi · en uzun bekleme {2} ms · çözme {3} ms · ekrana basma {4} ms",
+                                            "  Receiver: {0} fps in, {1} fps shown · longest gap {2} ms · decode {3} ms · present {4} ms");
+    public static string QShort => T("kalite", "quality");
+    public static string QualityDown => T("Bağlantı yetmiyor, akıcılık için kalite {0}'a düşürüldü",
+                                          "Network can't keep up, quality lowered to {0} to keep it smooth");
+    public static string QualityUp => T("Bağlantı rahatladı, kalite {0}'a çıkarıldı", "Network has room again, quality raised to {0}");
     public static string ConsoleStarted => T("Yayın başladı", "Streaming started");
     public static string ConsoleStopped => T("Yayın durdu", "Streaming stopped");
     public static string ConsoleClient => T("Alıcı bağlandı: {0}", "Receiver connected: {0}");
@@ -68,7 +74,7 @@ public static class L
     public static string GetDriver => T("Virtual Display Driver'ı indir", "Get Virtual Display Driver");
     public static string FrameRate => T("Kare hızı", "Frame rate");
     public static string Quality => T("Görüntü kalitesi", "Image quality");
-    public static string QualityHint => T("Düşük = daha az bant genişliği (Wi-Fi için 50)", "Lower = less bandwidth (try 50 on Wi-Fi)");
+    public static string QualityHint => T("Üst sınır. Ağ yetmezse kare hızı düşmesin diye kalite kendiliğinden azalır.", "Upper limit. If the network can't keep up, quality drops automatically to keep the frame rate.");
     public static string ShowCursor => T("Fare imlecini göster", "Show mouse cursor");
     public static string Start => T("Yayını başlat", "Start streaming");
     public static string Stop => T("Durdur", "Stop");

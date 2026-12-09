@@ -1,11 +1,12 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:t="using:Tuxtend"
         x:Class="Tuxtend.ViewerWindow"
         Icon="/Assets/tuxtend.ico"
         Background="Black"
         Width="960" Height="540">
   <Panel>
-    <Image x:Name="View" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="MediumQuality"/>
+    <t:FrameView x:Name="View"/>
     <Border x:Name="StatusPanel" Background="#0E1116" IsVisible="True">
       <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10">
         <Image Source="/Assets/logo.png" Width="64" Height="64"/>

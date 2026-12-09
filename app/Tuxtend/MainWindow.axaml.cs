@@ -121,7 +121,8 @@ public partial class MainWindow : Window
         SaveSettings();
 
         var svc = new SenderService(new SenderOptions(mon, (int)FpsSlider.Value, (int)QualitySlider.Value,
-            CursorCheck.IsChecked == true));
+            CursorCheck.IsChecked == true,
+            int.TryParse(Program.Arg("--port"), out var sendPort) ? sendPort : Protocol.DefaultPort));
         svc.Status += s => { Log.Write("send: " + s); Ui(() => SendStatus.Text = s); };
         svc.ClientChanged += c => { Log.Write("send client: " + (c ?? "-")); }; svc.ClientChanged += c => Ui(() =>
         {
@@ -130,6 +131,9 @@ public partial class MainWindow : Window
             else if (_hadClient) ConsoleLine(L.ConsoleNoClient);
             _hadClient = c is not null;
         });
+        svc.Remote += r => Log.Write($"recv stats: {r}");
+        svc.Remote += r => Ui(() => ConsoleLine(string.Format(L.ConsoleRemote, Num(r.NetFps, "0"), Num(r.ShownFps, "0"),
+            Num(r.MaxGapMs, "0"), Num(r.DecodeMs, "0.0"), Num(r.PresentMs, "0.0"))));
         svc.Stats += st => Log.Write($"send stats: {st}"); svc.Stats += st => Ui(() =>
         {
             StatsText.Text = st.Fps <= 0 ? "" : string.Format(L.SendStats, st.Fps, st.Mbps, st.EncodeMs, st.SendMs);
@@ -178,8 +182,10 @@ public partial class MainWindow : Window
         UsageHourText.Text = string.Format(L.PerHour, FormatBytes((long)(avg * 1e6 / 8 * 3600)));
         UsagePeakText.Text = $"{Num(_usagePeak, "0.0")} Mbit/s";
 
+        if (st.QualityChange < 0) ConsoleLine(string.Format(L.QualityDown, st.Quality));
+        else if (st.QualityChange > 0) ConsoleLine(string.Format(L.QualityUp, st.Quality));
         if (st.Seconds > 0)
-            ConsoleLine($"{Num(st.Mbps, "0.00"),7} Mbit/s  {Num(st.Mbps / 8, "0.00"),6} MB/s  {st.Fps,3:0} fps   {L.ConsoleTotal} {FormatBytes(_usageBytes)}");
+            ConsoleLine($"{Num(st.Mbps, "0.00"),7} Mbit/s  {Num(st.Mbps / 8, "0.00"),6} MB/s  {st.Fps,3:0} fps  {L.QShort} {st.Quality,2}   {L.ConsoleTotal} {FormatBytes(_usageBytes)}");
     }
 
     private void ClearUsage()

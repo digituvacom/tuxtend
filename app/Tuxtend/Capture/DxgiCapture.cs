@@ -80,7 +80,17 @@ public sealed unsafe class DxgiCapture : IDisposable
         }
 
         var hr = _dup!.AcquireNextFrame((uint)Math.Max(0, timeoutMs), out OutduplFrameInfo info, out IDXGIResource? res);
-        if (hr == Vortice.DXGI.ResultCode.WaitTimeout) return CaptureResult.Timeout;
+        if (hr == Vortice.DXGI.ResultCode.WaitTimeout)
+        {
+            // Hareketsiz (özellikle sanal) monitörde DXGI ekran değişene kadar hiç kare vermeyebilir;
+            // alıcı boş kalmasın diye ilk kareyi GDI ile al
+            if (!HasFrame)
+            {
+                _noFrameSince ??= Environment.TickCount64;
+                if (Environment.TickCount64 - _noFrameSince >= 300 && GrabWithGdi()) return CaptureResult.NewFrame;
+            }
+            return CaptureResult.Timeout;
+        }
         if (hr.Failure)
         {
             // Çözünürlük değişti, UAC/kilit ekranı vb. -> yeniden kur
@@ -90,7 +100,7 @@ public sealed unsafe class DxgiCapture : IDisposable
         }
 
         bool newImage = info.LastPresentTime != 0 || !HasFrame;
-        bool full = !HasFrame;
+        bool full = !HasFrame || _fullNext;
         _dirty.Clear();
         try
         {
@@ -160,8 +170,70 @@ public sealed unsafe class DxgiCapture : IDisposable
         }
         finally { _ctx.Unmap(_staging!, 0); }
         HasFrame = true;
+        _fullNext = false;
+        _noFrameSince = null;
         return CaptureResult.NewFrame;
     }
+
+    private long? _noFrameSince;
+    private bool _fullNext;
+
+    /// <summary>Monitörün şu anki görüntüsünü GDI (BitBlt) ile Frame'e kopyalar. İmleç dahil değil.</summary>
+    private bool GrabWithGdi()
+    {
+        int w = Width, h = Height;
+        if (w <= 0 || h <= 0) return false;
+        nint screen = GetDC(0);
+        if (screen == 0) return false;
+        nint mem = 0, bmp = 0, old = 0;
+        try
+        {
+            mem = CreateCompatibleDC(screen);
+            var bi = new BITMAPINFOHEADER
+            {
+                biSize = (uint)sizeof(BITMAPINFOHEADER), biWidth = w, biHeight = -h, // üstten aşağı
+                biPlanes = 1, biBitCount = 32,
+            };
+            bmp = CreateDIBSection(screen, ref bi, 0, out nint bits, 0, 0);
+            if (mem == 0 || bmp == 0 || bits == 0) return false;
+            old = SelectObject(mem, bmp);
+            if (!BitBlt(mem, 0, 0, w, h, screen, _mon.Left, _mon.Top, 0x00CC0020 /* SRCCOPY */)) return false;
+            GdiFlush();
+            fixed (byte* dst = Frame)
+                Buffer.MemoryCopy((void*)bits, dst, Frame.Length, (long)w * h * 4);
+            HasFrame = true;
+            Log.Write($"capture: ilk kare GDI ile alındı ({w}x{h}, DXGI kare vermedi)");
+            _fullNext = true;   // sonraki DXGI karesi kirli bölgelere değil, tamamına baksın
+            _noFrameSince = null;
+            return true;
+        }
+        catch { return false; }
+        finally
+        {
+            if (old != 0) SelectObject(mem, old);
+            if (bmp != 0) DeleteObject(bmp);
+            if (mem != 0) DeleteDC(mem);
+            ReleaseDC(0, screen);
+        }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct BITMAPINFOHEADER
+    {
+        public uint biSize; public int biWidth; public int biHeight; public ushort biPlanes; public ushort biBitCount;
+        public uint biCompression; public uint biSizeImage; public int biXPelsPerMeter; public int biYPelsPerMeter;
+        public uint biClrUsed; public uint biClrImportant;
+    }
+
+    [DllImport("user32.dll")] private static extern nint GetDC(nint hwnd);
+    [DllImport("user32.dll")] private static extern int ReleaseDC(nint hwnd, nint hdc);
+    [DllImport("gdi32.dll")] private static extern nint CreateCompatibleDC(nint hdc);
+    [DllImport("gdi32.dll")] private static extern bool DeleteDC(nint hdc);
+    [DllImport("gdi32.dll")] private static extern nint SelectObject(nint hdc, nint obj);
+    [DllImport("gdi32.dll")] private static extern bool DeleteObject(nint obj);
+    [DllImport("gdi32.dll")] private static extern bool GdiFlush();
+    [DllImport("gdi32.dll")] private static extern bool BitBlt(nint dst, int x, int y, int w, int h, nint src, int sx, int sy, uint rop);
+    [DllImport("gdi32.dll")] private static extern nint CreateDIBSection(nint hdc, ref BITMAPINFOHEADER bmi, uint usage, out nint bits, nint section, uint offset);
 
     private readonly List<Vortice.RawRect> _dirty = [];
     private OutduplMoveRect[] _moves = new OutduplMoveRect[64];

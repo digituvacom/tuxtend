@@ -63,7 +63,9 @@ public static class Protocol
     public static void Tune(Socket sock, bool sender)
     {
         sock.NoDelay = true;
-        if (sender) sock.SendBufferSize = 4 << 20;
-        else sock.ReceiveBufferSize = 1 << 20;
+        // Küçük tampon = düşük gecikme. Büyük tampon Wi-Fi gibi yavaş bağlantılarda saniyelerce
+        // eski kare biriktirip görüntüyü geride bırakıyordu; şimdi kare hızı bağlantıya kendiliğinden uyar.
+        if (sender) sock.SendBufferSize = 256 << 10;
+        else sock.ReceiveBufferSize = 256 << 10;
     }
 }

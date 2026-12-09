@@ -13,7 +13,6 @@ namespace Tuxtend;
 public partial class ViewerWindow : Window
 {
     private readonly ReceiverService _rx;
-    private WriteableBitmap? _wb;
     private DecodedFrame? _held;
     private int _posted;
     private int _shown;
@@ -42,7 +41,7 @@ public partial class ViewerWindow : Window
 
         _rx = new ReceiverService(host, port, () => (_screen.Width, _screen.Height));
         _rx.Status += s => Log.Write("recv: " + s);
-        _rx.NetFps += f => Log.Write($"recv net fps: {f:0.0}  shown: {Interlocked.Exchange(ref _shown, 0)}  frame: {_wb?.PixelSize}");
+        _rx.NetFps += f => Log.Write($"recv net fps: {f:0.0}  shown: {Interlocked.Exchange(ref _shown, 0)}  frame: {_held?.Width}x{_held?.Height}");
         _rx.Status += s => Dispatcher.UIThread.Post(() => { _status = s; StatusText.Text = s; });
         _rx.FrameReady += () =>
         {
@@ -53,7 +52,10 @@ public partial class ViewerWindow : Window
         _timer.Tick += (_, _) =>
         {
             SaveSnapshotIfAsked();
-            bool stale = DateTime.UtcNow - _lastFrame > TimeSpan.FromSeconds(3);
+            // Ekran değişmese de gönderici her saniye canlılık karesi yollar; görüntü varken
+            // durum yazısı yalnızca bağlantıdan gerçekten veri gelmeyince çıksın
+            var last = _held is null ? _lastFrame : (_rx.LastPacketUtc > _lastFrame ? _rx.LastPacketUtc : _lastFrame);
+            bool stale = DateTime.UtcNow - last > TimeSpan.FromSeconds(3);
             if (stale && !StatusPanel.IsVisible)
             {
                 StatusText.Text = _status;
@@ -121,35 +123,16 @@ public partial class ViewerWindow : Window
 
     private unsafe void Present()
     {
+        long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
         Interlocked.Exchange(ref _posted, 0);
         var f = _rx.TakeFrame(_held);
         if (f is null) return;
         _held = f;
 
-        if (_wb is null || _wb.PixelSize.Width != f.Width || _wb.PixelSize.Height != f.Height)
-        {
-            _wb?.Dispose();
-            _wb = new WriteableBitmap(new PixelSize(f.Width, f.Height), new Vector(96, 96),
-                PixelFormat.Bgra8888, AlphaFormat.Opaque);
-            View.Source = _wb;
-        }
-
-        using (var fb = _wb.Lock())
-        {
-            int row = f.Width * 4;
-            fixed (byte* src = f.Pixels)
-            {
-                byte* dst = (byte*)fb.Address;
-                if (fb.RowBytes == row)
-                    Buffer.MemoryCopy(src, dst, (long)row * f.Height, (long)row * f.Height);
-                else
-                    for (int y = 0; y < f.Height; y++)
-                        Buffer.MemoryCopy(src + (long)y * row, dst + (long)y * fb.RowBytes, row, row);
-            }
-        }
-        View.InvalidateVisual();
+        View.SetFrame(f.Pixels, f.Width, f.Height);
         _lastFrame = DateTime.UtcNow;
         Interlocked.Increment(ref _shown);
+        _rx.MarkShown(System.Diagnostics.Stopwatch.GetElapsedTime(t0).TotalMilliseconds);
         if (StatusPanel.IsVisible) StatusPanel.IsVisible = false;
     }
 }
