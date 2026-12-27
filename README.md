@@ -1,6 +1,6 @@
 # Tuxtend — Use a Linux PC as an extra monitor for Windows
 
-🇹🇷 [Türkçe](README.tr.md)
+🇹🇷 [Türkçe](README.tr.md) · 🇨🇳 [简体中文](README.zh-CN.md)
 
 [![Tuxtend — watch the 60-second intro](https://img.youtube.com/vi/kbK_qB42ji8/hqdefault.jpg)](https://youtu.be/kbK_qB42ji8)
 
@@ -39,6 +39,22 @@ From the [**Releases**](https://github.com/digituvacom/tuxtend/releases/latest) 
 | Windows 10/11 (64-bit) | `Tuxtend.exe` |
 | Linux (64-bit x86) | `Tuxtend-linux-x64` |
 | Linux (ARM64, e.g. Raspberry Pi 4/5) | `Tuxtend-linux-arm64` |
+
+## System tray and language
+
+Tuxtend keeps running in the Windows/Linux system tray. Closing the main window hides it to
+the tray instead of stopping an active stream or discovery. Click the tray icon to bring the
+window back, or use the tray menu: **Open Tuxtend**, **Start streaming / Stop** (Windows),
+and **Exit**. Use **Exit** when you actually want to quit. Pass `--no-tray` to disable the
+tray and exit normally when the window is closed.
+
+The Linux tray uses StatusNotifierItem / AppIndicator. On a desktop without a compatible tray
+host (for example GNOME without the AppIndicator extension), close-to-tray is disabled and
+closing the window exits normally.
+
+The interface is available in English, Türkçe and Simplified Chinese. It follows the Windows
+or Linux UI language by default; use the **Language** selector in the top-right corner to
+override it. The choice is saved in the settings file.
 
 ## 1. Windows: install a virtual monitor (one time)
 
@@ -100,9 +116,11 @@ For autostart:
 ```bash
 ./Tuxtend-linux-x64 --receive                       # connect to the first Windows PC found
 ./Tuxtend-linux-x64 --receive --host 192.168.1.20   # connect to a given IP
+./Tuxtend-linux-x64 --no-tray                       # do not create a tray icon
 ```
 ```powershell
 Tuxtend.exe --send --monitor 2                      # stream monitor 2
+Tuxtend.exe --no-tray                               # do not create a tray icon
 ```
 
 ## Build from source
@@ -111,6 +129,12 @@ Requires the .NET 10 SDK (`winget install Microsoft.DotNet.SDK.10`). The app is 
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File app\build.ps1   # win-x64, linux-x64, linux-arm64 into dist\
+```
+
+Run the tests with:
+
+```powershell
+dotnet test tests\Tuxtend.Tests\Tuxtend.Tests.csproj
 ```
 
 ## Python version (legacy)

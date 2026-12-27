@@ -26,9 +26,8 @@ public partial class ViewerWindow : Window
 
     public ViewerWindow(string host, int port, bool fullscreen, Window? screenOf)
     {
+        DataContext = L.Current;
         InitializeComponent();
-        Title = L.ViewerTitle;
-        KeysText.Text = L.ViewerKeys;
 
         // Ana pencerenin bulunduğu ekranda aç
         var scr = screenOf?.Screens.ScreenFromWindow(screenOf) ?? Screens.Primary;

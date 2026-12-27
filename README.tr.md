@@ -1,6 +1,6 @@
 # Tuxtend — Linux bilgisayarı Windows'a ek monitör yapma
 
-🇬🇧 [English](README.md)
+🇬🇧 [English](README.md) · 🇨🇳 [简体中文](README.zh-CN.md)
 
 [![Tuxtend — 60 saniyelik tanıtım videosu](https://img.youtube.com/vi/Iw_ikxIsa9c/hqdefault.jpg)](https://youtu.be/Iw_ikxIsa9c)
 
@@ -36,6 +36,22 @@ ek monitör olur. Tek dosya, kurulum yok, Python gerekmez.
 | Windows 10/11 (64 bit) | `Tuxtend.exe` |
 | Linux (64 bit, x86) | `Tuxtend-linux-x64` |
 | Linux (ARM64, ör. Raspberry Pi 4/5) | `Tuxtend-linux-arm64` |
+
+## Sistem tepsisi ve dil
+
+Tuxtend Windows ve Linux'ta sistem tepsisinde çalışmaya devam eder. Ana pencereyi kapattığınızda
+etkin yayın veya ağ taraması durmaz; pencere tepsiye gizlenir. Tepsi simgesine tıklayarak pencereyi
+geri getirebilirsiniz. Tepsi menüsünde **Tuxtend'ı aç**, **Yayını başlat / Durdur** (Windows) ve
+**Çıkış** bulunur. Uygulamadan tamamen çıkmak için **Çıkış**'ı seçin. `--no-tray` bayrağı sistem
+tepsisini kapatır ve pencere kapatıldığında uygulamadan çıkar.
+
+Linux'ta sistem tepsisi StatusNotifierItem / AppIndicator kullanır. Uyumlu bir tepsi yöneticisi
+olmayan masaüstlerinde (ör. AppIndicator uzantısı olmayan GNOME) pencereyi tepsiye gizleme
+devre dışı kalır ve pencereyi kapatmak uygulamadan çıkar.
+
+Arayüz İngilizce, Türkçe ve Basitleştirilmiş Çince olarak kullanılabilir. Varsayılan olarak
+Windows ya da Linux'un arayüz dilini izler; sağ üst köşedeki **Dil** menüsünden değiştirebilirsiniz.
+Seçiminiz ayar dosyasına kaydedilir.
 
 ## 1. Windows: sanal monitör kurun (tek seferlik)
 
@@ -100,9 +116,11 @@ Açılışta otomatik başlatmak için:
 ```bash
 ./Tuxtend-linux-x64 --receive                       # ilk bulunan Windows'a bağlan
 ./Tuxtend-linux-x64 --receive --host 192.168.1.20   # belirli IP'ye bağlan
+./Tuxtend-linux-x64 --no-tray                       # sistem tepsisi simgesi oluşturma
 ```
 ```powershell
 Tuxtend.exe --send --monitor 2                      # 2 numaralı monitörü yayınla
+Tuxtend.exe --no-tray                               # sistem tepsisi simgesi oluşturma
 ```
 
 ## Kaynaktan derleme
@@ -111,6 +129,12 @@ Tuxtend.exe --send --monitor 2                      # 2 numaralı monitörü yay
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File app\build.ps1   # dist\ altına win-x64, linux-x64, linux-arm64
+```
+
+Testleri çalıştırmak için:
+
+```powershell
+dotnet test tests\Tuxtend.Tests\Tuxtend.Tests.csproj
 ```
 
 ## Python sürümü (eski)
