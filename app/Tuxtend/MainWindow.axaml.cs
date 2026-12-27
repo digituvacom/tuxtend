@@ -1,8 +1,10 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using Avalonia.Controls;
+using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -13,16 +15,34 @@ namespace Tuxtend;
 
 public partial class MainWindow : Window
 {
-    private readonly Settings _settings = Settings.Load();
+    private readonly Settings _settings;
     private List<MonitorInfo> _monitors = [];
     private object? _sender;                 // SenderService (yalnızca Windows)
     private DiscoveryListener? _discovery;
     private readonly ObservableCollection<SenderInfo> _found = [];
     private readonly DispatcherTimer _pruneTimer = new() { Interval = TimeSpan.FromSeconds(2) };
+    private bool _languageUi;
+    private bool _showIdle = true;
+    private string? _connectedClient;
 
-    public MainWindow()
+    public event EventHandler? TrayStateChanged;
+    public bool CloseToTray { get; set; }
+    public bool IsSending => _sender is not null;
+    public bool CanToggleSending =>
+        OperatingSystem.IsWindows() && (IsSending || (MonitorList.SelectedIndex >= 0 && MonitorList.SelectedIndex < _monitors.Count));
+
+    public MainWindow() : this(Settings.Load()) { }
+
+    internal MainWindow(Settings settings)
     {
+        _settings = settings;
+        DataContext = L.Current;
         InitializeComponent();
+
+        LanguageBox.DisplayMemberBinding = new Binding(nameof(LanguageOption.Display));
+        LanguageBox.SelectionChanged += OnLanguageSelectionChanged;
+        RefreshLanguageChoices();
+        L.Current.PropertyChanged += OnLanguageChanged;
 
         FpsSlider.Value = _settings.Fps;
         QualitySlider.Value = _settings.Quality;
@@ -33,7 +53,8 @@ public partial class MainWindow : Window
         UpdateSliderTexts();
 
         FoundList.ItemsSource = _found;
-        FoundList.DisplayMemberBinding = new Avalonia.Data.Binding(nameof(SenderInfo.Display));
+        FoundList.DisplayMemberBinding = new Binding(nameof(SenderInfo.Display));
+        MonitorList.SelectionChanged += (_, _) => TrayStateChanged?.Invoke(this, EventArgs.Empty);
         FoundList.DoubleTapped += (_, _) => ConnectToSelected();
         FoundList.SelectionChanged += (_, _) =>
         {
@@ -72,7 +93,81 @@ public partial class MainWindow : Window
             UpdateDiscovery();
             HandleCommandLine();
         };
-        Closing += (_, _) => Shutdown();
+        Closing += OnClosing;
+    }
+
+    // ---------------------------------------------------------------- Dil
+
+    private sealed record LanguageOption(AppLanguage Value, string Display);
+
+    private void RefreshLanguageChoices()
+    {
+        _languageUi = true;
+        try
+        {
+            var choices = new[]
+            {
+                new LanguageOption(AppLanguage.System, L.LanguageSystem),
+                new LanguageOption(AppLanguage.English, "English"),
+                new LanguageOption(AppLanguage.Turkish, "Türkçe"),
+                new LanguageOption(AppLanguage.SimplifiedChinese, "简体中文"),
+            };
+            LanguageBox.ItemsSource = choices;
+            LanguageBox.SelectedItem = choices.First(c => c.Value == _settings.Language);
+        }
+        finally
+        {
+            _languageUi = false;
+        }
+    }
+
+    private void OnLanguageSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (_languageUi || LanguageBox.SelectedItem is not LanguageOption option || option.Value == _settings.Language)
+            return;
+
+        _settings.Language = option.Value;
+        SaveSettings();
+        L.SetLanguage(option.Value);
+    }
+
+    private void OnLanguageChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        RefreshLanguageChoices();
+        RefreshLocalizedUi();
+    }
+
+    private void RefreshLocalizedUi()
+    {
+        ThisPcText.Text = string.Format(L.ThisPc, Environment.MachineName, string.Join(", ", LocalIPv4s()));
+        UpdateScreenHint();
+        if (_monitors.Count > 0)
+        {
+            var selected = MonitorList.SelectedIndex;
+            MonitorList.ItemsSource = _monitors.Select(m => m.Display).ToList();
+            MonitorList.SelectedIndex = selected;
+        }
+
+        if (OperatingSystem.IsWindows())
+        {
+            SetSendingUi(IsSending);
+            if (!IsSending && _showIdle) SendStatus.Text = L.Idle;
+            ClientText.Text = IsSending
+                ? (_connectedClient is null ? L.NotConnected : string.Format(L.ConnectedTo, _connectedClient))
+                : "";
+        }
+        else
+        {
+            SendIntro.Text = L.WindowsOnly;
+        }
+
+        SearchText.Text = _discovery?.Error is { } err ? string.Format(L.DiscoveryBlocked, err) : L.Searching;
+
+        if (_usageSeconds > 0)
+        {
+            double avg = _usageBytes * 8 / _usageSeconds / 1e6;
+            UsageHourText.Text = string.Format(L.PerHour, FormatBytes((long)(avg * 1e6 / 8 * 3600)));
+        }
     }
 
     // ---------------------------------------------------------------- Gönder
@@ -96,6 +191,7 @@ public partial class MainWindow : Window
         if (pick < 0) pick = 0;
         MonitorList.SelectedIndex = _monitors.Count > 0 ? pick : -1;
         NoVirtualPanel.IsVisible = !_monitors.Any(m => m.LooksVirtual) && _monitors.Count < 2;
+        TrayStateChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private void ToggleSending()
@@ -105,6 +201,8 @@ public partial class MainWindow : Window
         {
             running.Dispose();
             _sender = null;
+            _connectedClient = null;
+            _showIdle = true;
             SetSendingUi(false);
             ConsoleLine($"{L.ConsoleStopped} · {L.ConsoleTotal} {FormatBytes(_usageBytes)}");
             UsageNowText.Text = "0 Mbit/s";
@@ -123,9 +221,10 @@ public partial class MainWindow : Window
         var svc = new SenderService(new SenderOptions(mon, (int)FpsSlider.Value, (int)QualitySlider.Value,
             CursorCheck.IsChecked == true,
             int.TryParse(Program.Arg("--port"), out var sendPort) ? sendPort : Protocol.DefaultPort));
-        svc.Status += s => { Log.Write("send: " + s); Ui(() => SendStatus.Text = s); };
+        svc.Status += s => { Log.Write("send: " + s); Ui(() => { SendStatus.Text = s; _showIdle = false; }); };
         svc.ClientChanged += c => { Log.Write("send client: " + (c ?? "-")); }; svc.ClientChanged += c => Ui(() =>
         {
+            _connectedClient = c;
             ClientText.Text = c is null ? L.NotConnected : string.Format(L.ConnectedTo, c);
             if (c is not null) ConsoleLine(string.Format(L.ConsoleClient, c));
             else if (_hadClient) ConsoleLine(L.ConsoleNoClient);
@@ -141,6 +240,7 @@ public partial class MainWindow : Window
         });
         svc.Failed += err => Log.Write("send failed: " + err); svc.Failed += err => Ui(() =>
         {
+            _showIdle = false;
             SendStatus.Text = string.Format(L.StartFailed, err);
             if (_sender == svc && OperatingSystem.IsWindows()) { svc.Dispose(); _sender = null; SetSendingUi(false); }
         });
@@ -148,14 +248,21 @@ public partial class MainWindow : Window
         {
             svc.Start();
             _sender = svc;
+            _showIdle = false;
             SetSendingUi(true);
             ConsoleLine($"{L.ConsoleStarted}: {mon.Display}");
         }
         catch (Exception e)
         {
             svc.Dispose();
+            _showIdle = false;
             SendStatus.Text = string.Format(L.StartFailed, e.Message);
         }
+    }
+
+    internal void ToggleSendingFromTray()
+    {
+        if (CanToggleSending) ToggleSending();
     }
 
     // ---------------------------------------------------------------- Ağ kullanımı konsolu
@@ -228,6 +335,7 @@ public partial class MainWindow : Window
         StartBtn.Content = on ? L.Stop : L.Start;
         foreach (var c in new Control[] { MonitorList, RefreshBtn, FpsSlider, QualitySlider, CursorCheck })
             c.IsEnabled = !on;
+        TrayStateChanged?.Invoke(this, EventArgs.Empty);
     }
 
     // ---------------------------------------------------------------- Al
@@ -349,8 +457,27 @@ public partial class MainWindow : Window
         _settings.Save();
     }
 
+    public void ShowFromTray()
+    {
+        if (!IsVisible) Show();
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Activate();
+    }
+
+    private void OnClosing(object? sender, WindowClosingEventArgs e)
+    {
+        if (CloseToTray && e.CloseReason == WindowCloseReason.WindowClosing)
+        {
+            e.Cancel = true;
+            Hide();
+            return;
+        }
+        Shutdown();
+    }
+
     private void Shutdown()
     {
+        L.Current.PropertyChanged -= OnLanguageChanged;
         SaveSettings();
         (_sender as IDisposable)?.Dispose();
         _discovery?.Dispose();
